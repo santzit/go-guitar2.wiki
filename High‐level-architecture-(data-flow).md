@@ -57,3 +57,15 @@ For First Editions we will  assume the Guitar Input will be 48k(Real tone cable 
 
 Resampling will be used for Music Audio (WEM/Wwise) and Output device. 
 Resample only when necessary, WEM or Output device is not 48khz compatible
+
+
+## Mixer
+
+Phase 1 (MVP, fastest to playable)
+
+    cpal full duplex
+    custom mixer with 3 buses: backing, guitar_wet, ui
+    vgmstream decode thread → ring buffer
+    guitar input → FX chain → ring buffer
+    mix in callback
+
