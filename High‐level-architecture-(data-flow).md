@@ -51,11 +51,12 @@ Use [Rubato](https://github.com/HEnquist/rubato) for resampling Audio.
    - Slightly heavier CPU than linear interpolation
    - Typically works in block/chunk mode (which fits your engine blocks)
 
+
 Use this for resampling decoded backing audio (44.1k ↔ 48k).
 
 For First Editions we will  assume the Guitar Input will be 48k(Real tone cable or similar).
+So Guitar Input and WEM files will be 48000hz, no need to resampling.
 
-Resampling will be used for Music Audio (WEM/Wwise) and Output device. 
 Resample only when necessary, WEM or Output device is not 48khz compatible
 
 
