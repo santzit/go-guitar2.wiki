@@ -61,7 +61,7 @@ Resample only when necessary, WEM or Output device is not 48khz compatible
 
 ## Mixer
 
-Phase 1 (MVP, fastest to playable)
+ (MVP, fastest to playable)
 
    - cpal full duplex
    - custom mixer with 3 buses: backing, guitar_wet, ui
@@ -69,6 +69,30 @@ Phase 1 (MVP, fastest to playable)
    - guitar input → FX chain → ring buffer
    - mix in callback
 
+Build own mixer (small fixed buses + stem ducking + meters)
+
+### Sound sources:
+
+    - WEM stem decoders → StemLead/StemRhythm/StemBass/Music
+    - Live input FX output → Player
+    - UI SFX generator → UI
+
+### Output buses (what the user controls)
+
+    - UI bus (menus, SFX)
+    - Music bus (the backing mix; sometimes global music volume)
+    - Lead Guitar stem bus
+    - Rhythm Guitar stem bus
+    - Bass stem bus
+    - Player Instrument bus (live guitar/bass input after FX)
+    - Master bus
+
+You can also add:
+
+    - Metronome/Count-in bus
+    - Mic/Room bus (if you add it later)
+
+Each bus has: gain_db, mute, maybe solo.
 
 ## VST Plugins
 
