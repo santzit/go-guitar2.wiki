@@ -69,3 +69,10 @@ Phase 1 (MVP, fastest to playable)
    - guitar input → FX chain → ring buffer
    - mix in callback
 
+
+## VST Plugins
+
+  Future (maybe)
+
+  Use https://maolan.github.io/ as starting point for VST3 Hosting to Allow VST3 plugins tunes, eg.: Amplitune, Guitarix,etc
+
