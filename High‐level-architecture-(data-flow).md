@@ -63,9 +63,9 @@ Resample only when necessary, WEM or Output device is not 48khz compatible
 
 Phase 1 (MVP, fastest to playable)
 
-    cpal full duplex
-    custom mixer with 3 buses: backing, guitar_wet, ui
-    vgmstream decode thread → ring buffer
-    guitar input → FX chain → ring buffer
-    mix in callback
+   - cpal full duplex
+   - custom mixer with 3 buses: backing, guitar_wet, ui
+   - vgmstream decode thread → ring buffer
+   - guitar input → FX chain → ring buffer
+   - mix in callback
 
