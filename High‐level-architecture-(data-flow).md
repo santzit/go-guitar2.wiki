@@ -45,7 +45,7 @@ Rust mixer → audio device output
 
 ## Resampling
 
-Use [Rubato](https://github.com/HEnquist/rubato) fro resampling Audio.
+Use [Rubato](https://github.com/HEnquist/rubato) for resampling Audio.
 
    - High-quality sample-rate conversion (good for music)
    - Slightly heavier CPU than linear interpolation
