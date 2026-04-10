@@ -36,7 +36,7 @@ Rust mixer → audio device output
     Polls song_time and detection events
 
 
-## Practical mapping (Linux / Windows / Mac)
+### Practical mapping (Linux / Windows / Mac)
 
     Linux “pro audio”: JACK / PipeWire-JACK
     Windows “pro audio”: ASIO
