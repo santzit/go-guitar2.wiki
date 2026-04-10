@@ -42,3 +42,13 @@ Rust mixer → audio device output
     Linux “pro audio”: JACK / PipeWire-JACK
     Windows “pro audio”: ASIO
     macOS “pro audio”: CoreAudio is already very good; often no extra backend is needed
+
+## Resampling
+
+Use [Rubato](https://github.com/HEnquist/rubato) fro resampling Audio.
+
+   - High-quality sample-rate conversion (good for music)
+   - Slightly heavier CPU than linear interpolation
+   - Typically works in block/chunk mode (which fits your engine blocks)
+
+Use this for resampling decoded backing audio (44.1k ↔ 48k).
