@@ -1,103 +1,269 @@
 # High-level architecture (data flow)
 
+---
+
 ## 1) Backing track (Rocksmith music) path
 
-PSARC assets → vgmstream decode → PCM → Rust mixer
+PSARC assets → decode (.wem → PCM/OGG) → Godot audio system
 
-    - vgmstream decodes .wem (and other supported formats) into PCM frames
-    - Rust streams PCM, handles seek/loop/speed (if you implement time-stretch later)
+- `.psarc` is unpacked externally or at load time  
+- `.wem` files are:
+  - **pre-converted to OGG/WAV (recommended)**  
+  - or decoded at runtime  
 
-## 2) Live guitar path
+Godot handles:
+- playback (streaming)
+- seeking / looping
+- per-stem control (lead, rhythm, bass, mix)
 
-Audio input → Carla-hosted Guitarix plugin → processed PCM → Rust mixer
+👉 Godot is the **owner of all backing audio playback**
 
-    - Rust captures DI (mono)
-    - Feeds DI blocks into Carla host
-    - Carla runs the Guitarix amp/pedalboard plugin
-    - Output is processed guitar audio (mono/stereo depending on plugin)
+---
 
-## 3) Detection path
+## 2) Live guitar path (Rust)
 
-Tap DI (pre-amp) → q (cycfi/q) → events → Godot
+Audio input → preprocessing → split
 
-    - Separate analysis thread
-    - Outputs pitch/confidence/technique events with timestamps aligned to the audio clock
+- Rust captures DI signal (mono, low latency)
+- Optional preprocessing:
+  - gain staging
+  - noise gate
+  - light EQ
 
-## 4) Final output
+Signal is split into two paths:
 
-Rust mixer → audio device output
+### 🎸 Audio path (monitoring)
+Processed PCM → streamed to Godot
 
-    - Mix: backing track + processed guitar (+ UI SFX if you want)
-    - Rust owns the authoritative song_time_samples
+- Sent via native bridge (GDExtension)
+- Buffered to match Godot’s audio system
+- Routed to **Player Instrument bus**
 
-## 5) Godot
+---
 
-    Renders + gameplay
-    Controls parameters (volumes, tone changes, plugin params)
-    Polls song_time and detection events
+### 🧠 Detection path (see section 3)
 
+---
 
-## Practical mapping (Linux / Windows / Mac)
+## 3) Detection path (Rust)
 
-    - Linux “pro audio”: JACK / PipeWire-JACK
-    - Windows “pro audio”: ASIO
-    - macOS “pro audio”: CoreAudio is already very good; often no extra backend is needed
+Tap DI (pre-FX) → Cycfi Q → hz_audio_to_midi → note events → Godot
+
+- Runs on a **separate analysis thread**
+- Uses clean DI signal for accuracy
+- Outputs:
+  - pitch
+  - note on/off
+  - confidence
+  - timing (sample-based timestamps)
+
+👉 Detection is fully **decoupled from audio playback**
+
+---
+
+## 4) Audio + event bridge (Rust → Godot)
+
+Rust sends three things:
+
+### 1. Guitar audio stream
+- Continuous PCM frames
+- Buffered for stable playback in Godot
+
+### 2. Detection events
+- Timestamped note events
+- Sent via:
+  - polling API, or
+  - signal/callback system
+
+### 3. Time reference
+- `input_time_samples` or `audio_time_seconds`
+- Used for sync alignment
+
+---
+
+## 5) Final output (Godot mixer)
+
+Godot audio buses → Master → audio device
+
+Godot mixes:
+
+- backing track stems
+- live guitar input (from Rust)
+- UI / SFX
+
+👉 All mixing logic lives in Godot
+
+---
+
+## 6) Godot (game engine layer)
+
+Godot is responsible for:
+
+- Rendering (note highway, UI)
+- Gameplay logic (hit/miss, scoring)
+- Audio mixing (via buses)
+- Adaptive audio behavior
+
+Godot receives:
+
+- note detection events (Rust)
+- audio stream (guitar)
+- timing reference (for sync)
+
+---
+
+## Practical mapping (audio backends)
+
+Rust handles input using platform-specific backends:
+
+- **Linux**: JACK / PipeWire  
+- **Windows**: ASIO (preferred), WASAPI  
+- **macOS**: CoreAudio  
+
+👉 Rust owns:
+- input device
+- buffer size
+- low-latency guarantees
+
+---
 
 ## Resampling
 
-Use [Rubato](https://github.com/HEnquist/rubato) for resampling Audio.
+Use Rubato if needed.
 
-   - High-quality sample-rate conversion (good for music)
-   - Slightly heavier CPU than linear interpolation
-   - Typically works in block/chunk mode (which fits your engine blocks)
+### Strategy:
+
+- Target sample rate: **48 kHz**
+- Guitar input: assume **48 kHz**
+- Convert backing assets to **48 kHz offline when possible**
+
+### Only resample when:
+- device sample rate ≠ 48 kHz  
+- asset sample rate ≠ 48 kHz  
+
+Avoid real-time resampling unless necessary.
+
+---
+
+## Mixing (Godot-based)
+
+### Philosophy
+
+- ❌ No full mixer in Rust  
+- ✔ Rust = input + detection only  
+- ✔ Godot = playback + mixing + control  
+
+---
+
+## Sound sources
+
+- Backing stems:
+  - Lead guitar
+  - Rhythm guitar
+  - Bass
+  - Full mix
+
+- Live input:
+  - Player guitar (from Rust stream)
+
+- UI:
+  - SFX / feedback sounds
+
+---
+
+## Audio bus layout (Godot)
+```
+Master
+├── Music
+│ ├── Lead
+│ ├── Rhythm
+│ ├── Bass
+│ └── Mix
+├── Guitar (Player)
+└── UI
+```
+
+---
+
+## Output buses (user-facing)
+
+Each bus supports:
+- gain_db
+- mute
+- optional solo
+
+### Main buses
+
+- UI bus (menus, SFX)
+- Music bus (global backing)
+- Lead Guitar stem bus
+- Rhythm Guitar stem bus
+- Bass stem bus
+- Player Instrument bus
+- Master bus
+
+---
+
+## Adaptive mixing (Rocksmith-style)
+
+Godot controls:
+
+- stem muting (e.g. mute lead if player misses)
+- dynamic volume adjustments
+- practice mode isolation
+- blending player guitar vs original track
+
+---
+
+## Synchronization (critical)
+
+Rust provides:
+- precise timestamps (audio-domain)
+- stable input timing
+
+Godot must:
+- align playback time with detection events
+
+### Recommended approach
+
+- Use a shared time reference:
+  - samples or seconds
+- Apply fixed latency compensation offset
+- Never rely on frame timing for scoring
+
+---
+
+## Final architecture summary
+```
+[Rust]
+Audio Input → preprocess
+├── → hz_audio_to_midi → note events → Godot
+└── → audio stream → Godot
+```
+```
+[Godot]
+Backing stems → audio buses
+Guitar stream → guitar bus
+SFX → UI bus
+```
+
+All buses → Master → Output
+
+Gameplay:
+
+uses detection events
+synced via shared timing
 
 
-Use this for resampling decoded backing audio (44.1k ↔ 48k).
+---
 
-For First Editions we will  assume the Guitar Input will be 48k(Real tone cable or similar).
-So Guitar Input and WEM files will be 48000hz, no need to resampling.
+## Bottom line
 
-Resample only when necessary, WEM or Output device is not 48khz compatible
+- 🎸 Rust = **real-time audio input + detection + timing**
+- 🎵 Godot = **mixing + playback + gameplay**
+- 🔗 Bridge = **audio stream + timestamped events**
 
-
-## Mixer
-
- (MVP, fastest to playable)
-
-   - cpal full duplex
-   - custom mixer with 3 buses: backing, guitar_wet, ui
-   - vgmstream decode thread → ring buffer
-   - guitar input → FX chain → ring buffer
-   - mix in callback
-
-Build own mixer (small fixed buses + stem ducking + meters)
-
-### Sound sources:
-
-    - WEM stem decoders → StemLead/StemRhythm/StemBass/Music
-    - Live input FX output → Player
-    - UI SFX generator → UI
-
-### Output buses (what the user controls)
-
-    - UI bus (menus, SFX)
-    - Music bus (the backing mix; sometimes global music volume)
-    - Lead Guitar stem bus
-    - Rhythm Guitar stem bus
-    - Bass stem bus
-    - Player Instrument bus (live guitar/bass input after FX)
-    - Master bus
-
-You can also add:
-
-    - Metronome/Count-in bus
-    - Mic/Room bus (if you add it later)
-
-Each bus has: gain_db, mute, maybe solo.
-
-## VST Plugins
-
-  Future (maybe)
-
-  Use https://maolan.github.io/ as starting point for VST3 Hosting to Allow VST3 plugins tunes, eg.: Amplitune, Guitarix,etc
-
+This gives you:
+- low latency where it matters  
+- flexibility for gameplay and mixing  
+- a clean, scalable architecture  
