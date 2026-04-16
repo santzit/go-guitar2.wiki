@@ -4,12 +4,11 @@
 
 ## 1) Backing track (Rocksmith music) path
 
-PSARC assets → decode (.wem → PCM/OGG) → Godot audio system
+PSARC assets → contains WEM, SNG, XML sound info [Rocksmith2014.rs](https://github.com/santzit/Rocksmith2014.rs) lib
 
-- `.psarc` is unpacked externally or at load time  
-- `.wem` files are:
-  - **pre-converted to OGG/WAV (recommended)**  
-  - or decoded at runtime  
+ - Use vgmstream to decode at runtime (.wem → PCM/OGG), in memory, no file extraction.
+ 
+This is already working.
 
 Godot handles:
 - playback (streaming)
